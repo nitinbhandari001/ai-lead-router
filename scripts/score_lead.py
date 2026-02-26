@@ -1,29 +1,28 @@
-"""Score an inbound lead 0-100 using Claude AI."""
+"""CLI: score a single lead via ScorerService."""
 from __future__ import annotations
-import json, sys, argparse
-from typing import Any
+import asyncio, json, sys, argparse
 from dotenv import load_dotenv
-import anthropic
 
 load_dotenv()
 
-SCORING_PROMPT = """You are a B2B sales lead scorer. Score 0-100.
-Consider: title seniority, company size, industry fit, completeness, engagement.
-Return JSON only: {{"score": <int>, "tier": "<hot|warm|cold>", "reasoning": "<1-2 sentences>"}}
-Lead: {{lead_json}}"""
-
-
-def score_lead(lead: dict[str, Any]) -> dict[str, Any]:
-    """Score a lead with Claude. Returns score/tier/reasoning dict."""
-    raise NotImplementedError("TODO")
-
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--lead-json")
+    parser = argparse.ArgumentParser(description="Score a lead 0-100")
+    parser.add_argument("--lead-json", help="JSON string of lead data")
     args = parser.parse_args()
-    lead = json.loads(args.lead_json) if args.lead_json else json.load(sys.stdin)
-    print(json.dumps(score_lead(lead)))
+    data = json.loads(args.lead_json) if args.lead_json else json.load(sys.stdin)
+
+    from src.config import get_settings
+    from src.models import LeadInput
+    from src.services.ai import AIService
+    from src.services.scorer import ScorerService
+
+    settings = get_settings()
+    ai = AIService.from_settings(settings)
+    scorer = ScorerService(ai)
+    lead = LeadInput(**data)
+    result = asyncio.run(scorer.score(lead))
+    print(json.dumps(result.model_dump()))
 
 
 if __name__ == "__main__":

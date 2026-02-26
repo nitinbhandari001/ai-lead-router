@@ -1,47 +1,49 @@
 # ai-lead-router
 
-n8n workflow + Python scripts to score and route inbound leads.
+**Status: Implemented**
+
+FastAPI webhook pipeline — AI scoring (Groq/Gemini/OpenRouter + heuristics), rule-based routing, Slack notifications, Google Sheets logging.
 
 ## Stack
-- Python 3.10+
-- Anthropic Claude (AI scoring)
-- n8n (workflow orchestration)
-- Slack SDK (notifications)
-- gspread (Google Sheets logging)
+- Python 3.10+ / FastAPI / uvicorn
+- Multi-provider AI: Groq → Gemini → OpenRouter → heuristics
+- Slack SDK, gspread, structlog
 
-## Architecture
+## Package Layout
 ```
-scripts/
-  score_lead.py    # Score a lead 0-100 using Claude
-  route_lead.py    # Decide routing based on score
-  notify.py        # Send Slack notification
-workflows/
-  lead-router.json # n8n workflow export
-data/
-  sample_leads.json
+src/            # main package
+  app.py        # FastAPI factory
+  config.py     # Settings (env vars)
+  models.py     # Pydantic models
+  exceptions.py
+  routes/       # health, leads
+  services/     # ai, scorer, router, notifier, sheets, container
+  storage/      # memory.py (in-memory store)
+scripts/        # CLI wrappers + simulate_leads, export_n8n_workflow
+workflows/      # lead_router_main.json (n8n import)
+tests/          # 14 tests, all passing
+data/           # sample_leads.json (30 leads), leads_log.csv (CSV fallback)
 ```
-
-## Key Files
-- `scripts/score_lead.py` — Main scoring logic, calls Claude
-- `scripts/route_lead.py` — Routing rules (hot/warm/cold)
-- `scripts/notify.py` — Slack message formatting + send
-
-## Conventions
-- Scripts callable as CLI: `python scripts/score_lead.py --lead-json '...'`
-- Return JSON to stdout for n8n consumption
-- Log to stderr only
 
 ## Commands
 ```bash
-# Activate venv
-.venv\Scripts\activate
+# Run server
+py -m uvicorn src.app:app --port 8001 --reload
+
+# Tests
+py -m pytest tests/ -v
+
+# Simulate 30 leads
+py scripts/simulate_leads.py
 
 # Score a lead
-python scripts/score_lead.py
+py scripts/score_lead.py --lead-json '{"id":"x","first_name":"A","last_name":"B","email":"a@corp.com","source":"referral"}'
 
-# Test routing
-python scripts/route_lead.py
+# Regen n8n workflow
+py scripts/export_n8n_workflow.py
 ```
 
-## Status
-Scaffold only — all functions raise NotImplementedError.
+## Scoring Tiers
+- hot: score >= 80 → senior_rep / 1h SLA
+- warm: score >= 50 → mid_rep / 24h SLA
+- cold: score < 50 → nurture_queue / 72h SLA

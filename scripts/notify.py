@@ -1,37 +1,35 @@
-"""Send lead notifications via Slack and log to Google Sheets."""
+"""CLI: notify a routed lead via Slack/log."""
 from __future__ import annotations
-import os, json, argparse
-from typing import Any
+import asyncio, json, sys, argparse
 from dotenv import load_dotenv
-from slack_sdk import WebClient
-from slack_sdk.errors import SlackApiError
 
 load_dotenv()
 
 
-def format_slack_message(lead: dict[str, Any], score_result: dict[str, Any], routing: dict[str, Any]) -> str:
-    """Build Slack message for a routed lead."""
-    raise NotImplementedError("TODO")
-
-
-def send_slack_notification(channel: str, message: str, lead: dict[str, Any], score_result: dict[str, Any]) -> str:
-    """Send Slack notification. Returns message ts."""
-    raise NotImplementedError("TODO")
-
-
-def log_to_sheets(lead: dict[str, Any], score_result: dict[str, Any], routing: dict[str, Any]) -> None:
-    """Append lead record to Google Sheets log."""
-    raise NotImplementedError("TODO")
-
-
 def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--input", required=True)
+    parser = argparse.ArgumentParser(description="Notify about a routed lead")
+    parser.add_argument("--input", help="JSON with 'lead', 'score', 'routing' keys")
     args = parser.parse_args()
-    data = json.loads(args.input)
-    msg = format_slack_message(data["lead"], data["score_result"], data["routing"])
-    send_slack_notification(os.getenv("SLACK_CHANNEL_LEADS", "#leads"), msg, data["lead"], data["score_result"])
-    log_to_sheets(data["lead"], data["score_result"], data["routing"])
+    data = json.loads(args.input) if args.input else json.load(sys.stdin)
+
+    from src.config import get_settings
+    from src.models import LeadInput, ScoreResult, RoutingDecision
+    from src.services.notifier import NotifierService
+
+    settings = get_settings()
+    notifier = NotifierService(
+        slack_token=settings.slack_bot_token,
+        channels_map={
+            "hot": settings.slack_channel_hot,
+            "warm": settings.slack_channel_warm,
+            "cold": settings.slack_channel_cold,
+        },
+    )
+    lead = LeadInput(**data["lead"])
+    score = ScoreResult(**data["score"])
+    routing = RoutingDecision(**data["routing"])
+    ts = asyncio.run(notifier.notify(lead, score, routing))
+    print(json.dumps({"ts": ts}))
 
 
 if __name__ == "__main__":
