@@ -1,0 +1,23 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ai-lead-router"
+version = "0.1.0"
+description = "AI-powered lead scoring and routing via n8n + Python"
+requires-python = ">=3.10"
+dependencies = [
+    "python-dotenv",
+    "anthropic",
+    "gspread",
+    "slack-sdk",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["scripts"]
